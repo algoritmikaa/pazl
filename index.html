@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пазл 3x3 и 4x4 с анимацией</title>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(-45deg, #ff9a9e, #fecfef, #a1c4fd, #c2e9fb);
+            --panel-bg: rgba(255, 255, 255, 0.75);
+            --text-color: #2c3e50;
+            --shadow: 0 8px 32px rgba(31, 38, 135, 0.15);
+            --piece-border: rgba(255, 255, 255, 0.55);
+            --piece-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+            --piece-hover-glow: rgba(255, 255, 255, 0.5);
+            --container-bg: rgba(255, 255, 255, 0.25);
+            --button-bg: #ff7e5f;
+            --button-hover: #e96443;
+            --select-bg: rgba(255, 255, 255, 0.6);
+            --particle-color: rgba(255, 200, 100, 0.7);
+            --text-shadow-piece: 0 1px 3px rgba(0, 0, 0, 0.5);
+        }
+
+        [data-theme="night"] {
+            --bg-gradient: linear-gradient(-45deg, #0b0f1c, #141b2d, #1a2744, #0d1120);
+            --panel-bg: rgba(18, 22, 40, 0.8);
+            --text-color: #d0d8e8;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            --piece-border: rgba(255, 255, 255, 0.2);
+            --piece-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+            --piece-hover-glow: rgba(150, 180, 255, 0.35);
+            --container-bg: rgba(10, 14, 28, 0.45);
+            --button-bg: #4a6cf7;
+            --button-hover: #3651d5;
+            --select-bg: rgba(30, 35, 55, 0.7);
+            --particle-color: rgba(180, 200, 255, 0.5);
+            --text-shadow-piece: 0 1px 4px rgba(0, 0, 0, 0.7);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-gradient);
+            background-size: 400% 400%;
+            animation: gradientBG 20s ease infinite;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            transition: background 1s ease;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            25% { background-position: 100% 0%; }
+            50% { background-position: 100% 100%; }
+            75% { background-position: 0% 100%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .particles-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            background: var(--particle-color);
+            animation: floatUp linear infinite;
+            opacity: 0;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) translateX(0) scale(0); opacity: 0; }
+            10% { opacity: 0.8; }
+            90% { opacity: 0.1; }
+            100% { transform: translateY(-110vh) translateX(80px) scale(1.4); opacity: 0; }
+        }
+
+        .stars-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0;
+            transition: opacity 1.2s ease;
+        }
+        [data-theme="night"] .stars-container { opacity: 1; }
+        .star {
+            position: absolute;
+            border-radius: 50%;
+            background: #fff;
+            animation: twinkle var(--dur) ease-in-out infinite;
+            animation-delay: var(--delay);
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.4); }
+        }
+
+        #theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 65px;
+            height: 65px;
+            cursor: pointer;
+            z-index: 100;
+            filter: drop-shadow(0 0 18px rgba(255, 200, 60, 0.7));
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.5s ease;
+            animation: celestialPulse 3s ease-in-out infinite;
+        }
+        [data-theme="night"] #theme-toggle { filter: drop-shadow(0 0 20px rgba(180, 200, 255, 0.8)); }
+        @keyframes celestialPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        #theme-toggle:hover { transform: scale(1.15) rotate(20deg); animation: none; }
+        #theme-toggle:active { transform: scale(0.9) rotate(-10deg); }
+        #sun-icon, #moon-icon { transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #sun-icon { opacity: 1; transform: rotate(0deg); }
+        #moon-icon { opacity: 0; transform: rotate(-90deg) scale(0.5); }
+        [data-theme="night"] #sun-icon { opacity: 0; transform: rotate(90deg) scale(0.5); }
+        [data-theme="night"] #moon-icon { opacity: 1; transform: rotate(0deg) scale(1); }
+
+        .controls {
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 16px 28px;
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            margin-bottom: 28px;
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            flex-wrap: wrap;
+            color: var(--text-color);
+            transition: all 0.6s ease;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 10;
+            position: relative;
+            animation: panelSlideIn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+        }
+        @keyframes panelSlideIn {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .controls label {
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        select, input[type="file"], button {
+            padding: 10px 16px;
+            font-size: 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            font-family: inherit;
+            font-weight: 500;
+            outline: none;
+        }
+        select { background: var(--select-bg); color: var(--text-color); border: 1px solid rgba(255,255,255,0.3); backdrop-filter: blur(6px); }
+        select:hover { border-color: rgba(255,255,255,0.6); box-shadow: 0 0 14px rgba(255,255,255,0.15); }
+        select option { background: #1e2738; color: #e0e0e0; }
+        [data-theme="day"] select option { background: #fff; color: #333; }
+        input[type="file"] { background: var(--select-bg); color: var(--text-color); border: 1px solid rgba(255,255,255,0.3); max-width: 200px; }
+        input[type="file"]::file-selector-button {
+            background: var(--button-bg); color: #fff; border: none; padding: 8px 14px; border-radius: 8px;
+            cursor: pointer; margin-right: 10px; font-weight: 600; transition: all 0.3s ease;
+        }
+        input[type="file"]::file-selector-button:hover { filter: brightness(1.15); transform: translateY(-1px); }
+        button {
+            background: var(--button-bg); color: white; border: none; font-weight: 700; letter-spacing: 0.4px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.25); position: relative; overflow: hidden;
+        }
+        button::after {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.3) 0%, transparent 50%);
+            opacity: 0; transition: opacity 0.3s ease; border-radius: 10px;
+        }
+        button:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,0.35); }
+        button:hover::after { opacity: 1; }
+        button:active { transform: translateY(0) scale(0.96); box-shadow: 0 3px 10px rgba(0,0,0,0.3); }
+
+        /* ── Главный квадрат с отступами ── */
+        #puzzle-container {
+            display: grid;
+            background: var(--container-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            padding: 25px;                   /* отступы, уменьшающие рабочую область */
+            border-radius: 18px;
+            box-shadow: var(--shadow);
+            transition: all 0.6s ease;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            z-index: 10;
+            position: relative;
+            animation: puzzleAppear 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+            gap: 4px;
+            overflow: hidden;                /* ничего не вылезает */
+            width: 500px;
+            height: 500px;
+            box-sizing: border-box;
+            /* сетка растягивается на всю внутреннюю область */
+            align-content: center;
+            justify-content: center;
+        }
+        @keyframes puzzleAppear {
+            from { opacity: 0; transform: scale(0.9) rotateX(10deg); }
+            to { opacity: 1; transform: scale(1) rotateX(0); }
+        }
+
+        .piece {
+            box-sizing: border-box;
+            border: 2px solid var(--piece-border);
+            cursor: grab;
+            user-select: none;
+            background-repeat: no-repeat;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: var(--text-shadow-piece);
+            border-radius: 6px;
+            transition: transform 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                        box-shadow 0.25s ease, border-color 0.25s ease, opacity 0.35s ease;
+            position: relative;
+            box-shadow: var(--piece-shadow);
+            animation: pieceLand 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+            animation-delay: calc(var(--i) * 0.04s);
+            opacity: 0;
+            overflow: hidden;                /* цифры не выходят */
+            line-height: 1.1;
+            padding: 2px;
+        }
+        @keyframes pieceLand {
+            from { opacity: 0; transform: translateY(40px) scale(0.85); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .piece:hover { transform: scale(0.96); box-shadow: 0 0 22px var(--piece-hover-glow), var(--piece-shadow); border-color: rgba(255,255,255,0.7); z-index: 5; }
+        .piece:active { cursor: grabbing; transform: scale(0.9); box-shadow: 0 0 30px var(--piece-hover-glow); z-index: 10; }
+        .piece.drag-over { border-color: #ffcc00 !important; box-shadow: 0 0 28px rgba(255,200,0,0.7) !important; transform: scale(1.03); animation: pulseBorder 0.7s ease-in-out infinite; }
+        @keyframes pulseBorder {
+            0%, 100% { box-shadow: 0 0 20px rgba(255,200,0,0.5); }
+            50% { box-shadow: 0 0 36px rgba(255,200,0,0.9); }
+        }
+        .piece.correct { border-color: #4cff4c !important; box-shadow: 0 0 20px rgba(76,255,76,0.5) !important; animation: correctGlow 0.6s ease-out; }
+        @keyframes correctGlow {
+            0% { box-shadow: 0 0 40px rgba(76,255,76,1); transform: scale(1.08); }
+            100% { box-shadow: 0 0 20px rgba(76,255,76,0.5); transform: scale(1); }
+        }
+
+        .win-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 200; display: flex;
+            align-items: center; justify-content: center;
+            animation: fadeInOverlay 0.5s ease; pointer-events: all;
+        }
+        @keyframes fadeInOverlay { from { opacity: 0; } to { opacity: 1; } }
+        .win-message {
+            background: var(--panel-bg); backdrop-filter: blur(20px);
+            padding: 40px 50px; border-radius: 24px; text-align: center;
+            color: var(--text-color); box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            animation: bounceIn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid rgba(255,215,0,0.5);
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.95); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .win-message h2 { font-size: 2.4em; margin-bottom: 10px; animation: rainbowText 2s linear infinite; }
+        @keyframes rainbowText {
+            0% { color: #ff6b6b; } 25% { color: #ffd93d; } 50% { color: #6bcb77; } 75% { color: #4d96ff; } 100% { color: #ff6b6b; }
+        }
+        .win-message button { margin-top: 18px; padding: 12px 30px; font-size: 16px; border-radius: 30px; }
+
+        @media (max-width: 560px) {
+            #puzzle-container { width: 92vw !important; height: 92vw !important; padding: 15px; }
+            .controls { padding: 12px 16px; gap: 8px; }
+            #theme-toggle { width: 48px; height: 48px; top: 10px; right: 10px; }
+            select, input[type="file"], button { padding: 8px 10px; font-size: 12px; }
+        }
+    </style>
+</head>
+<body data-theme="day">
+
+<div class="particles-container" id="particles"></div>
+<div class="stars-container" id="stars"></div>
+
+<svg id="theme-toggle" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <g id="sun-icon" stroke="#ffb300" fill="#fff700">
+        <circle cx="12" cy="12" r="5"></circle>
+        <line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+        <line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </g>
+    <g id="moon-icon" stroke="#c0c8e0" fill="#a0b8e8">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+    </g>
+</svg>
+
+<div class="controls">
+    <label>📐 Размер:
+        <select id="grid-size">
+            <option value="3">3x3</option>
+            <option value="4">4x4</option>
+        </select>
+    </label>
+    <input type="file" id="image-loader" accept="image/*" title="Загрузить свою картинку">
+    <button id="shuffle-btn">🔀 Перемешать</button>
+</div>
+
+<div id="puzzle-container"></div>
+
+<script>
+    (function() {
+        const container = document.getElementById('puzzle-container');
+        const sizeSelect = document.getElementById('grid-size');
+        const imageLoader = document.getElementById('image-loader');
+        const shuffleBtn = document.getElementById('shuffle-btn');
+        const themeToggle = document.getElementById('theme-toggle');
+        const particlesContainer = document.getElementById('particles');
+        const starsContainer = document.getElementById('stars');
+
+        let userImgSrc = null;
+        let size = parseInt(sizeSelect.value);
+        let piecesArray = [];
+        let currentOrder = [];
+        let draggedPiece = null;
+        let draggedFromIndex = null;
+
+        function createParticles() {
+            particlesContainer.innerHTML = '';
+            for (let i = 0; i < 35; i++) {
+                const p = document.createElement('div');
+                p.classList.add('particle');
+                const s = Math.random() * 8 + 3;
+                p.style.width = s + 'px'; p.style.height = s + 'px';
+                p.style.left = Math.random() * 100 + '%';
+                p.style.bottom = -(Math.random() * 40 + 10) + 'px';
+                p.style.animationDuration = (Math.random() * 14 + 8) + 's';
+                p.style.animationDelay = (Math.random() * 12) + 's';
+                particlesContainer.appendChild(p);
+            }
+        }
+        function createStars() {
+            starsContainer.innerHTML = '';
+            for (let i = 0; i < 80; i++) {
+                const s = document.createElement('div');
+                s.classList.add('star');
+                const sz = Math.random() * 2.5 + 1;
+                s.style.width = sz + 'px'; s.style.height = sz + 'px';
+                s.style.left = Math.random() * 100 + '%';
+                s.style.top = Math.random() * 100 + '%';
+                s.style.setProperty('--dur', (Math.random() * 3 + 2) + 's');
+                s.style.setProperty('--delay', (Math.random() * 4) + 's');
+                starsContainer.appendChild(s);
+            }
+        }
+        createParticles(); createStars();
+
+        themeToggle.addEventListener('click', () => {
+            const current = document.body.getAttribute('data-theme');
+            document.body.setAttribute('data-theme', current === 'day' ? 'night' : 'day');
+            themeToggle.style.transform = 'scale(1.2) rotate(360deg)';
+            setTimeout(() => { themeToggle.style.transform = ''; }, 500);
+        });
+
+        imageLoader.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => { userImgSrc = ev.target.result; createPuzzle(); };
+            reader.readAsDataURL(file);
+        });
+
+        sizeSelect.addEventListener('change', () => {
+            size = parseInt(sizeSelect.value);
+            createPuzzle();
+        });
+
+        shuffleBtn.addEventListener('click', shufflePuzzle);
+
+        function dragStart(e) {
+            draggedPiece = this;
+            draggedFromIndex = parseInt(this.dataset.positionIndex);
+            this.style.opacity = '0.6';
+            e.dataTransfer.setData('text/plain', draggedFromIndex);
+        }
+        function dragOver(e) {
+            e.preventDefault();
+            if (this !== draggedPiece) this.classList.add('drag-over');
+        }
+        function dragLeave(e) { this.classList.remove('drag-over'); }
+        function drop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            if (!draggedPiece || draggedPiece === this) { resetDragState(); return; }
+            const targetIndex = parseInt(this.dataset.positionIndex);
+            const from = draggedFromIndex;
+            [currentOrder[from], currentOrder[targetIndex]] = [currentOrder[targetIndex], currentOrder[from]];
+            renderPieces();
+            setTimeout(checkWin, 350);
+            resetDragState();
+        }
+        function dragEnd(e) { this.style.opacity = '1'; resetDragState(); }
+        function resetDragState() {
+            if (draggedPiece) draggedPiece.style.opacity = '1';
+            draggedPiece = null; draggedFromIndex = null;
+            document.querySelectorAll('.piece.drag-over').forEach(p => p.classList.remove('drag-over'));
+        }
+
+        // Размер главного контейнера (внешний) — 500px, внутри отступы 25px → полезная область 450px
+        const CONTAINER_SIZE = 500;
+        const PADDING = 25; // соответствует padding в CSS
+        const USABLE_SIZE = CONTAINER_SIZE - PADDING * 2; // 450px
+
+        function createPuzzle() {
+            container.innerHTML = '';
+            piecesArray = []; currentOrder = [];
+            container.style.width = CONTAINER_SIZE + 'px';
+            container.style.height = CONTAINER_SIZE + 'px';
+            container.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+            container.style.gridTemplateRows = `repeat(${size}, 1fr)`;
+            for (let i = 0; i < size * size; i++) piecesArray.push(i);
+            currentOrder = [...piecesArray];
+            shuffleArray(currentOrder);
+            renderPieces();
+            container.style.animation = 'none';
+            container.offsetHeight;
+            container.style.animation = 'puzzleAppear 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) both';
+        }
+
+        function renderPieces() {
+            container.innerHTML = '';
+            const pieceW = USABLE_SIZE / size;
+            const pieceH = USABLE_SIZE / size;
+            const total = size * size;
+
+            for (let pos = 0; pos < total; pos++) {
+                const correctId = currentOrder[pos];
+                const r = Math.floor(correctId / size);
+                const c = correctId % size;
+                const piece = document.createElement('div');
+                piece.classList.add('piece');
+                piece.style.setProperty('--i', pos);
+                piece.style.width = pieceW + 'px';
+                piece.style.height = pieceH + 'px';
+                piece.dataset.correctId = correctId;
+                piece.dataset.positionIndex = pos;
+
+                if (userImgSrc) {
+                    piece.style.backgroundImage = `url(${userImgSrc})`;
+                    piece.style.backgroundSize = `${USABLE_SIZE}px ${USABLE_SIZE}px`;
+                    piece.style.backgroundPosition = `-${c * pieceW}px -${r * pieceH}px`;
+                    piece.textContent = '';
+                } else {
+                    const hue = (correctId * (360 / total)) % 360;
+                    piece.style.background = `linear-gradient(135deg, hsl(${hue}, 75%, 45%), hsl(${hue+20}, 70%, 35%))`;
+                    piece.style.backgroundImage = 'none';
+                    piece.textContent = correctId + 1;
+                    // Шрифт не более 35% от меньшей стороны — точно влезет
+                    const maxFont = Math.min(pieceW, pieceH) * 0.35;
+                    piece.style.fontSize = maxFont + 'px';
+                    piece.style.lineHeight = '1';
+                }
+
+                if (correctId === pos) piece.classList.add('correct');
+
+                piece.draggable = true;
+                piece.addEventListener('dragstart', dragStart);
+                piece.addEventListener('dragover', dragOver);
+                piece.addEventListener('dragleave', dragLeave);
+                piece.addEventListener('drop', drop);
+                piece.addEventListener('dragend', dragEnd);
+                container.appendChild(piece);
+            }
+
+            const allPieces = container.querySelectorAll('.piece');
+            allPieces.forEach((p, i) => {
+                p.style.animation = 'none';
+                p.offsetHeight;
+                p.style.animation = `pieceLand 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) ${i * 0.03}s both`;
+            });
+        }
+
+        function shufflePuzzle() {
+            shuffleArray(currentOrder);
+            document.querySelectorAll('.piece.correct').forEach(p => p.classList.remove('correct'));
+            renderPieces();
+            const overlay = document.querySelector('.win-overlay');
+            if (overlay) overlay.remove();
+            container.style.transform = 'rotate(2deg) scale(0.97)';
+            setTimeout(() => { container.style.transform = 'rotate(-1deg) scale(1.01)'; }, 150);
+            setTimeout(() => { container.style.transform = 'rotate(0deg) scale(1)'; }, 300);
+        }
+
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+        }
+
+        function checkWin() {
+            let allCorrect = true;
+            const pieces = container.querySelectorAll('.piece');
+            pieces.forEach(p => {
+                const cid = parseInt(p.dataset.correctId);
+                const posIdx = parseInt(p.dataset.positionIndex);
+                if (cid === posIdx) p.classList.add('correct');
+                else { p.classList.remove('correct'); allCorrect = false; }
+            });
+            if (allCorrect && pieces.length > 0) setTimeout(showWinOverlay, 400);
+        }
+
+        function showWinOverlay() {
+            const old = document.querySelector('.win-overlay');
+            if (old) old.remove();
+            const overlay = document.createElement('div');
+            overlay.classList.add('win-overlay');
+            overlay.innerHTML = `
+                <div class="win-message">
+                    <h2>🎉 Пазл собран!</h2>
+                    <p style="font-size:1.1em;opacity:0.85;">Отличная работа!</p>
+                    <button id="play-again-btn">🔄 Сыграть ещё раз</button>
+                </div>`;
+            document.body.appendChild(overlay);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) { overlay.remove(); shufflePuzzle(); } });
+            overlay.querySelector('#play-again-btn').addEventListener('click', () => { overlay.remove(); shufflePuzzle(); });
+            spawnConfetti();
+        }
+
+        function spawnConfetti() {
+            const colors = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff85c0','#ff9f43','#a29bfe','#fd79a8'];
+            for (let i = 0; i < 80; i++) {
+                const conf = document.createElement('div');
+                conf.style.cssText = `
+                    position:fixed; top:-30px; left:${Math.random()*100}%;
+                    width:${Math.random()*10+6}px; height:${Math.random()*14+8}px;
+                    background:${colors[Math.floor(Math.random()*colors.length)]};
+                    border-radius:${Math.random()>0.5?'50%':'2px'};
+                    z-index:300; pointer-events:none;
+                    animation:confettiFall ${Math.random()*2+2.5}s ease-in forwards;
+                    animation-delay:${Math.random()*0.8}s; opacity:0.9;
+                `;
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 3500);
+            }
+            if (!document.getElementById('confetti-style')) {
+                const st = document.createElement('style');
+                st.id = 'confetti-style';
+                st.textContent = `@keyframes confettiFall{0%{transform:translateY(0) rotate(0deg) scale(1);opacity:1}60%{opacity:0.9}100%{transform:translateY(105vh) rotate(720deg) scale(0.3);opacity:0}}`;
+                document.head.appendChild(st);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', createPuzzle);
+        document.addEventListener('dragend', resetDragState);
+        document.addEventListener('drop', (e) => { if (!e.target.closest('.piece')) e.preventDefault(); resetDragState(); });
+        document.addEventListener('dragover', (e) => { if (!e.target.closest('.piece')) e.preventDefault(); });
+    })();
+</script>
+</body>
+</html>
